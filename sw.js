@@ -1,6 +1,6 @@
 // ShiftBoard service worker: offline app shell.
 // Pages: network first, cache fallback. Assets: cache first, refreshed in the background.
-const CACHE = 'shiftboard-v1';
+const CACHE = 'shiftboard-v2';
 const ASSETS = ['./', './index.html', './css/style.css', './js/app.js', './js/store.js', './js/util.js', './js/ics.js', './js/csv.js', './js/i18n.js',
   './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon.png', './icons/favicon-32.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting())); });
@@ -12,7 +12,7 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
   if (req.mode === 'navigate') {
     e.respondWith(fetch(req).then(res => { if (res.ok) caches.open(CACHE).then(c => c.put('./index.html', res.clone())); return res; })
-      .catch(async () => (await caches.match(req, { ignoreSearch: true })) || caches.match('./index.html')));
+      .catch(async () => (await caches.match(req, { ignoreSearch: true })) || (await caches.match('./index.html')) || caches.match('./')));
     return;
   }
   e.respondWith(caches.match(req, { ignoreSearch: true }).then(cached => {

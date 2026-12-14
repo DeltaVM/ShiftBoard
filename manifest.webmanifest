@@ -1,9 +1,10 @@
 {
+  "id": "/ShiftBoard/",
   "name": "ShiftBoard – Shift Calendar",
   "short_name": "ShiftBoard",
   "description": "Free, offline shift calendar with custom shift types, rotations, hours and iCal/CSV export.",
-  "start_url": "./",
-  "scope": "./",
+  "start_url": "/ShiftBoard/",
+  "scope": "/ShiftBoard/",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#0f172a",
