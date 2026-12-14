@@ -14,9 +14,9 @@ export function defaultTypes() {
   ];
 }
 export function defaultSettings() {
-  return { theme: 'system', defaultMode: 'list', lastMode: null, lang: (navigator.language || 'en').startsWith('de') ? 'de' : 'en', weekStart: 1, tz: 'Europe/Vienna', currency: '€', targetHours: 0, lastBackup: null, changesSinceBackup: 0, snoozeUntil: 0 };
+  return { theme: 'system', defaultMode: 'list', lastMode: null, lang: (navigator.language || 'en').startsWith('de') ? 'de' : 'en', weekStart: 0, penHintSeen: false, tz: 'Europe/Vienna', currency: '€', targetHours: 0, lastBackup: null, changesSinceBackup: 0, snoozeUntil: 0 };
 }
-function fresh() { return { version: 1, settings: defaultSettings(), types: defaultTypes(), shifts: [], dayNotes: {}, rotations: [] }; }
+function fresh() { return { version: 2, settings: defaultSettings(), types: defaultTypes(), shifts: [], events: [], dayNotes: {}, rotations: [] }; }
 
 function load() {
   try {
@@ -28,26 +28,28 @@ function load() {
 export function normalize(d) {
   const f = fresh();
   return {
-    version: 1,
-    settings: { ...f.settings, ...(d.settings || {}) },
+    version: 2,
+    settings: { ...f.settings, ...(d.settings || {}) }, // stored settings (e.g. weekStart) always win over new defaults
     types: Array.isArray(d.types) ? d.types : f.types,
     shifts: Array.isArray(d.shifts) ? d.shifts : [],
     dayNotes: d.dayNotes && typeof d.dayNotes === 'object' ? d.dayNotes : {},
     rotations: Array.isArray(d.rotations) ? d.rotations : [],
+    events: Array.isArray(d.events) ? d.events.filter(e => e && e.id && /^\d{4}-\d{2}-\d{2}$/.test(e.date || '')) : [], // v2: calendar events (not counted as hours)
   };
 }
 export const state = load();
+try { const raw = localStorage.getItem(KEY); if (raw && !localStorage.getItem(KEY + '.pre-v2') && JSON.parse(raw).version !== 2) localStorage.setItem(KEY + '.pre-v2', raw); } catch (e) { /* ignore */ }
 
 export function save(countChange = true) {
   if (countChange) state.settings.changesSinceBackup = (state.settings.changesSinceBackup || 0) + 1;
   try { localStorage.setItem(KEY, JSON.stringify(state)); }
   catch (e) { alert('Saving failed (storage full or private mode): ' + e.message); }
 }
-export function snapshot() { return JSON.stringify({ types: state.types, shifts: state.shifts, dayNotes: state.dayNotes, rotations: state.rotations }); }
+export function snapshot() { return JSON.stringify({ types: state.types, shifts: state.shifts, events: state.events, dayNotes: state.dayNotes, rotations: state.rotations }); }
 export function restore(snap) { Object.assign(state, JSON.parse(snap)); save(); }
 export function replaceAll(d) { const n = normalize(d); Object.keys(state).forEach(k => delete state[k]); Object.assign(state, n); save(); }
 export function backupObject() {
-  return { app: 'ShiftBoard', format: 1, exportedAt: new Date().toISOString(), data: { settings: state.settings, types: state.types, shifts: state.shifts, dayNotes: state.dayNotes, rotations: state.rotations } };
+  return { app: 'ShiftBoard', format: 1, exportedAt: new Date().toISOString(), data: { settings: state.settings, types: state.types, shifts: state.shifts, events: state.events, dayNotes: state.dayNotes, rotations: state.rotations } };
 }
 export function validateBackup(obj) {
   const d = obj && obj.data ? obj.data : obj;

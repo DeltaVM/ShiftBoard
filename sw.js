@@ -1,7 +1,7 @@
 // ShiftBoard service worker: offline app shell.
 // Pages: network first, cache fallback. Assets: cache first, refreshed in the background.
-const CACHE = 'shiftboard-v4';
-const ASSETS = ['./', './index.html', './css/style.css', './js/app.js', './js/store.js', './js/util.js', './js/ics.js', './js/csv.js', './js/i18n.js', './js/pdf.js', './js/hours.js', './js/vendor/jspdf.es.min.js',
+const CACHE = 'shiftboard-v5';
+const ASSETS = ['./', './index.html', './css/style.css', './js/app.js', './js/store.js', './js/util.js', './js/ics.js', './js/csv.js', './js/i18n.js', './js/pdf.js', './js/editor.js', './js/hours.js', './js/vendor/jspdf.es.min.js',
   './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon.png', './icons/favicon-32.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {

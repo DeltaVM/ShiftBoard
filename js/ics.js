@@ -25,7 +25,7 @@ export function fold(line) {
 }
 const dt = (date, time) => date.replace(/-/g, '') + 'T' + time.replace(':', '') + '00';
 
-export function buildICS(shifts, types, { tz = 'Europe/Vienna', calName = 'Shifts' } = {}) {
+export function buildICS(shifts, types, { tz = 'Europe/Vienna', calName = 'Shifts' } = {}, events = []) {
   const typeMap = new Map(types.map(t => [t.id, t]));
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
   const floating = tz === 'floating';
@@ -47,6 +47,17 @@ export function buildICS(shifts, types, { tz = 'Europe/Vienna', calName = 'Shift
     if (s.note) desc.push(s.note);
     if (desc.length) L.push('DESCRIPTION:' + escText(desc.join('\n')));
     L.push('CATEGORIES:' + escText(t.name), 'X-SHIFTBOARD-TYPE:' + escText(t.name), 'END:VEVENT');
+  }
+  for (const e of events) {
+    L.push('BEGIN:VEVENT', 'UID:' + e.id + '@shiftboard-event', 'DTSTAMP:' + stamp);
+    if (!e.allDay && e.start && e.end) {
+      const endDate = isOvernight(e.start, e.end) ? addDays(e.date, 1) : e.date;
+      const p = floating ? '' : ';TZID=' + tz;
+      L.push('DTSTART' + p + ':' + dt(e.date, e.start), 'DTEND' + p + ':' + dt(endDate, e.end));
+    } else L.push('DTSTART;VALUE=DATE:' + e.date.replace(/-/g, ''), 'DTEND;VALUE=DATE:' + addDays(e.date, 1).replace(/-/g, ''), 'TRANSP:TRANSPARENT');
+    L.push('SUMMARY:' + escText(e.title || 'Event'));
+    if (e.note) L.push('DESCRIPTION:' + escText(e.note));
+    L.push('CATEGORIES:Event', 'X-SHIFTBOARD-KIND:event', 'END:VEVENT');
   }
   L.push('END:VCALENDAR');
   return L.map(fold).join('\r\n') + '\r\n';

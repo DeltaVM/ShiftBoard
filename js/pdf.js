@@ -257,7 +257,7 @@ function drawSummary(doc, o, typeById, from, to, x0, y0, w, h) {
   y += 7; x = x0;
   if (y <= y0 + h) {
     doc.setFontSize(7); doc.setTextColor(107, 114, 128);
-    for (const ty of state.types) {
+    for (const ty of state.types.filter(x => !x.hidden)) {
       const txt = (ty.abbr ? ty.abbr + ' = ' : '') + ty.name + (ty.start && !ty.allDay ? ' (' + ty.start + '–' + ty.end + (U.toMin(ty.end) <= U.toMin(ty.start) ? '+1' : '') + ')' : '');
       const tw = doc.getTextWidth(txt) + 6;
       if (x + tw > x0 + w) { x = x0; y += 4.5; }
