@@ -1,6 +1,6 @@
 // ShiftBoard shift editor: full-screen sheet modelled on the iOS "New Shift" screen.
 // Start/End halves, -1m / now / +1m, keypad entry and a scroll-snap wheel (hours + 5-minute steps).
-import * as U from './util.js';
+import * as U from './util.js?v=5';
 
 export const PALETTE = ['#ff375f', '#ff453a', '#ff9f0a', '#ffd60a', '#30d158', '#2ec4a6', '#64d2ff', '#0a84ff', '#5e5ce6', '#bf5af2', '#ac8e68', '#8e8e93'];
 const IH = 36; // wheel row height (px)

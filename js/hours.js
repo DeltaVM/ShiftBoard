@@ -1,5 +1,5 @@
 // Shared working-hours helpers for the CSV export, PDF export and list view.
-import * as U from './util.js';
+import * as U from './util.js?v=5';
 
 export const workedMin = s => (s.start && s.end ? U.durationMin(s.start, s.end, s.breakMin) : 0);
 export const isOvernight = s => !!(s.start && s.end && U.toMin(s.end) <= U.toMin(s.start));

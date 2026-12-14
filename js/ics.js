@@ -1,4 +1,4 @@
-import { addDays, isOvernight, ymd, pad } from './util.js';
+import { addDays, isOvernight, ymd, pad } from './util.js?v=5';
 
 // Standard CET/CEST rules (valid for Vienna, Berlin, Zurich, Rome, Paris, Amsterdam ...)
 const VTZ_CET = tzid => [

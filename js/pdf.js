@@ -1,6 +1,6 @@
 // ShiftBoard PDF export: builds a real PDF of the shown month, list or week with jsPDF (vendored, works offline).
-import { jsPDF } from './vendor/jspdf.es.min.js';
-import * as H from './hours.js';
+import { jsPDF } from './vendor/jspdf.es.min.js?v=5';
+import * as H from './hours.js?v=5';
 
 const hex = h => { h = (h || '#888888').replace('#', ''); if (h.length === 3) h = h.split('').map(c => c + c).join(''); const n = parseInt(h, 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
 const lum = ([r, g, b]) => (0.299 * r + 0.587 * g + 0.114 * b) > 160 ? [17, 24, 39] : [255, 255, 255];

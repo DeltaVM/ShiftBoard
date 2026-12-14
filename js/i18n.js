@@ -1,4 +1,4 @@
-import { state } from './store.js';
+import { state } from './store.js?v=5';
 // German translations; English strings are the keys.
 const DE = {
  "No shifts in this month yet": "Noch keine Dienste in diesem Monat",

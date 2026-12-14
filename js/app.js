@@ -1,11 +1,11 @@
-import { state, save, snapshot, restore, replaceAll, backupObject, validateBackup, defaultTypes } from './store.js';
+import { state, save, snapshot, restore, replaceAll, backupObject, validateBackup, defaultTypes } from './store.js?v=5';
 import { t, applyStaticI18n } from './i18n.js';
-import * as U from './util.js';
-import { buildICS, parseICS } from './ics.js';
-import { toCSV, parseCSV } from './csv.js';
-import * as H from './hours.js';
-import { buildPDF } from './pdf.js';
-import { openEditor, PALETTE } from './editor.js';
+import * as U from './util.js?v=5';
+import { buildICS, parseICS } from './ics.js?v=5';
+import { toCSV, parseCSV } from './csv.js?v=5';
+import * as H from './hours.js?v=5';
+import { buildPDF } from './pdf.js?v=5';
+import { openEditor, PALETTE } from './editor.js?v=5';
 
 const $ = (s, r = document) => r.querySelector(s);
 const today = () => U.ymd(new Date());

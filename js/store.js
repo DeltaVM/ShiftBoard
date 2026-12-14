@@ -1,4 +1,4 @@
-import { uid } from './util.js';
+import { uid } from './util.js?v=5';
 const KEY = 'shiftboard.v1';
 
 export function defaultTypes() {

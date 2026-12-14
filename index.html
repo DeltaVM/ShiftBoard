@@ -13,8 +13,26 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
-<link rel="stylesheet" href="css/style.css">
-<script type="module" src="js/app.js"></script>
+<link rel="stylesheet" href="css/style.css?v=5">
+<script>
+/* Boot loader. Older app versions served files "cache first"; drop those caches before loading the
+   new modules so an upgrade never mixes old and new files. Saved shifts (localStorage) are not touched. */
+(function () {
+  var V = 'shiftboard-v5';
+  function boot() { var s = document.createElement('script'); s.type = 'module'; s.src = 'js/app.js?v=5'; document.head.appendChild(s); }
+  try {
+    if (!window.caches || !navigator.serviceWorker || !navigator.serviceWorker.controller) return boot();
+    caches.keys().then(function (keys) {
+      var old = keys.filter(function (k) { return k.indexOf('shiftboard-') === 0 && k !== V; });
+      if (!old.length) return boot();
+      Promise.all(old.map(function (k) { return caches.delete(k); })).then(function () {
+        navigator.serviceWorker.getRegistration().then(function (r) { if (r) r.update(); }).catch(function () {});
+        boot();
+      }, boot);
+    }, boot);
+  } catch (e) { boot(); }
+})();
+</script>
 </head>
 <body>
 <header class="topbar"><h1 id="title">ShiftBoard</h1><div id="topActions"></div></header>
