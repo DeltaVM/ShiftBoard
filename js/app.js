@@ -3,10 +3,12 @@ import { t, applyStaticI18n } from './i18n.js';
 import * as U from './util.js';
 import { buildICS, parseICS } from './ics.js';
 import { toCSV, parseCSV } from './csv.js';
+import * as H from './hours.js';
 import { buildPDF } from './pdf.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const today = () => U.ymd(new Date());
+const MODES = ['month', 'week', 'list'];
 const ui = { tab: 'cal', mode: 'month', cursor: today(), paint: null, statsMode: 'month', statsCursor: today(), statsFrom: U.monthStart(today()), statsTo: U.monthEnd(today()), exportScope: 'month' };
 const COLORS = ['#ef4444', '#f97316', '#f59e0b', '#eab308', '#84cc16', '#22c55e', '#14b8a6', '#06b6d4', '#3b82f6', '#6366f1', '#8b5cf6', '#d946ef', '#ec4899', '#64748b', '#78716c', '#111827'];
 const EMOJIS = ['🌅', '☀️', '🌇', '🌙', '🌃', '⭐', '✂️', '🍽️', '🍷', '🍸', '☕', '🛎️', '🏨', '🧑‍🍳', '📋', '📚', '🎓', '🏥', '🚑', '🚒', '🚌', '✈️', '🏭', '🛒', '💼', '📞', '🏠', '😴', '🌴', '🏖️', '🤒', '🎉', '🎂', '👶', '🏋️', '⚽', '🎯', '❗', '🔁', '💤'];
@@ -61,12 +63,12 @@ function render() {
   document.querySelectorAll('#tabbar button').forEach(b => b.classList.toggle('active', b.dataset.tab === ui.tab));
   renderBanner();
   const main = $('#main');
-  if (ui.tab === 'cal') main.innerHTML = ui.mode === 'month' ? renderMonth() : renderWeek();
+  if (ui.tab === 'cal') main.innerHTML = ui.mode === 'month' ? renderMonth() : ui.mode === 'week' ? renderWeek() : renderList();
   else if (ui.tab === 'stats') main.innerHTML = renderStats();
   else if (ui.tab === 'types') main.innerHTML = renderTypes();
   else main.innerHTML = renderMore();
   $('#title').textContent = { cal: 'ShiftBoard', stats: t('Stats'), types: t('Shift types'), more: t('More') }[ui.tab];
-  $('#topActions').innerHTML = ui.tab === 'cal' ? '<button class="btn small" data-act="today">' + t('Today') + '</button><div class="seg"><button data-act="mode" data-mode="month" class="' + (ui.mode === 'month' ? 'on' : '') + '">' + t('Month') + '</button><button data-act="mode" data-mode="week" class="' + (ui.mode === 'week' ? 'on' : '') + '">' + t('Week') + '</button></div>' : '';
+  $('#topActions').innerHTML = ui.tab === 'cal' ? '<button class="btn small" data-act="today">' + t('Today') + '</button><div class="seg"><button data-act="mode" data-mode="month" class="' + (ui.mode === 'month' ? 'on' : '') + '">' + t('Month') + '</button><button data-act="mode" data-mode="week" class="' + (ui.mode === 'week' ? 'on' : '') + '">' + t('Week') + '</button><button data-act="mode" data-mode="list" class="' + (ui.mode === 'list' ? 'on' : '') + '">' + t('List') + '</button></div>' : '';
 }
 
 function renderBanner() {
@@ -96,7 +98,7 @@ function renderMonth() {
   const first = U.monthStart(ui.cursor), dim = U.daysInMonth(first), gs = startOfWeek(first);
   const lead = Math.round((U.parseYmd(first) - U.parseYmd(gs)) / 864e5), rows = Math.ceil((lead + dim) / 7);
   const idx = indexByDate(), td = today(), month = first.slice(0, 7);
-  let h = '<div class="calnav"><button class="btn icon" data-act="prev" aria-label="previous">‹</button><div class="period">' + fmtDate(first, { month: 'long', year: 'numeric' }) + '</div><button class="btn icon" data-act="next" aria-label="next">›</button></div>';
+  let h = '<div class="calnav"><button class="btn icon" data-act="prev" aria-label="previous">‹</button><div class="period">' + fmtDate(first, { month: 'long', year: 'numeric' }) + '</div><button class="btn icon" data-act="next" aria-label="next">›</button></div>' + demoBanner();
   h += '<div class="grid">' + weekdayNames().map(w => '<div class="wd">' + w + '</div>').join('');
   for (let i = 0; i < rows * 7; i++) {
     const d = U.addDays(gs, i), dow = U.parseYmd(d).getDay();
@@ -107,10 +109,42 @@ function renderMonth() {
   return h;
 }
 
-const pdfRow = () => '<div class="row" style="justify-content:center;margin-top:6px"><button class="btn small" data-act="print">🖨️ ' + t('Print / PDF') + '</button>' + (ui.mode === 'month' ? '<button class="btn small" data-act="quickexport" data-fmt="ics">📆 ' + t('Month → Calendar (.ics)') + '</button>' : '') + '</div>';
+const pdfRow = () => '<div class="row" style="justify-content:center;margin-top:6px"><button class="btn small" data-act="print">🖨️ ' + t('Print / PDF') + '</button>' + (ui.mode !== 'week' ? '<button class="btn small" data-act="quickexport" data-fmt="csv">📄 ' + t('Month → CSV') + '</button>' : '<button class="btn small" data-act="quickexport" data-fmt="csv">📄 CSV</button>') + '</div>';
+function renderList() {
+  const first = U.monthStart(ui.cursor), dim = U.daysInMonth(first);
+  const idx = indexByDate(), td = today(), de = state.settings.lang === 'de';
+  let h = '<div class="calnav"><button class="btn icon" data-act="prev" aria-label="previous">‹</button><div class="period">' + fmtDate(first, { month: 'long', year: 'numeric' }) + '</div><button class="btn icon" data-act="next" aria-label="next">›</button></div>' + demoBanner();
+  h += '<div class="listwrap"><table class="hlist"><thead><tr><th>' + t('Date') + '</th><th>' + t('Shift') + '</th><th>' + t('Start') + '</th><th>' + t('End') + '</th><th class="num">' + t('Break') + '</th><th class="num">' + t('Worked') + '</th></tr></thead><tbody>';
+  let totMin = 0, totBrk = 0, wkMin = 0, wkBrk = 0;
+  const wkRow = d => '<tr class="wksum"><td colspan="4">' + t('Week total') + ' · ' + (de ? 'KW ' : 'W') + (+H.isoWeekKey(d).slice(6)) + '</td><td class="num">' + (wkBrk ? wkBrk + 'm' : '–') + '</td><td class="num">' + H.hmm(wkMin) + '</td></tr>';
+  for (let i = 1; i <= dim; i++) {
+    const d = first.slice(0, 8) + U.pad(i), list = idx.get(d) || [];
+    const dow = U.parseYmd(d).getDay(), we = dow === 0 || dow === 6;
+    const dateCell = '<span class="ld">' + i + '</span> <span class="lw">' + fmtDate(d, { weekday: 'short' }) + '</span>';
+    const cls = (d === td ? ' today' : '') + (we ? ' weekend' : '');
+    if (!list.length) h += '<tr class="lrow empty' + cls + '" data-date="' + d + '"><td class="ldate">' + dateCell + '</td><td class="dim">–</td><td class="dim">–</td><td class="dim">–</td><td class="num dim">–</td><td class="num dim">–</td></tr>';
+    list.forEach((s, j) => {
+      const ty = typeById(s.typeId) || { color: '#888', name: '?' };
+      const timed = !!(s.start && s.end), min = H.workedMin(s);
+      h += '<tr class="lrow' + cls + (j ? ' cont' : '') + '" data-date="' + d + '"><td class="ldate">' + (j ? '' : dateCell) + '</td>' +
+        '<td class="lshift"><span class="dot" style="--c:' + ty.color + '"></span><span class="ln">' + U.esc(ty.name) + '</span></td>' +
+        '<td>' + (timed ? s.start : '–') + '</td><td>' + (timed ? s.end + (H.isOvernight(s) ? '<sup>+1</sup>' : '') : '–') + '</td>' +
+        '<td class="num">' + (timed && s.breakMin ? s.breakMin + 'm' : '–') + '</td>' +
+        '<td class="num worked">' + (timed ? H.hmm(min) : '<span class="dim">0:00</span>') + '</td></tr>';
+      totMin += min; wkMin += min;
+      if (timed) { totBrk += +s.breakMin || 0; wkBrk += +s.breakMin || 0; }
+    });
+    if (state.dayNotes[d]) h += '<tr class="lnote" data-date="' + d + '"><td></td><td colspan="5">📝 ' + U.esc(state.dayNotes[d]) + '</td></tr>';
+    if (dow === 0 || i === dim) { h += wkRow(d); wkMin = 0; wkBrk = 0; }
+  }
+  h += '</tbody><tfoot><tr class="mtotal"><td colspan="4">' + t('Month total') + '</td><td class="num">' + totBrk + 'm</td><td class="num">' + H.hmm(totMin) + '<div class="dec">' + H.dec(totMin, de) + ' h</div></td></tr></tfoot></table></div>';
+  h += '<p class="muted small lhint">+1 = ' + t('ends next day') + ' · ' + t('Tap a row to edit that day.') + '</p>';
+  return h + pdfRow();
+}
+
 function renderWeek() {
   const ws = startOfWeek(ui.cursor), we = U.addDays(ws, 6), idx = indexByDate(), td = today();
-  let h = '<div class="calnav"><button class="btn icon" data-act="prev">‹</button><div class="period">' + fmtDate(ws, { day: 'numeric', month: 'short' }) + ' – ' + fmtDate(we, { day: 'numeric', month: 'short', year: 'numeric' }) + '</div><button class="btn icon" data-act="next">›</button></div><div class="week">';
+  let h = '<div class="calnav"><button class="btn icon" data-act="prev">‹</button><div class="period">' + fmtDate(ws, { day: 'numeric', month: 'short' }) + ' – ' + fmtDate(we, { day: 'numeric', month: 'short', year: 'numeric' }) + '</div><button class="btn icon" data-act="next">›</button></div>' + demoBanner() + '<div class="week">';
   for (let i = 0; i < 7; i++) {
     const d = U.addDays(ws, i), list = idx.get(d) || [], min = list.reduce((a, s) => a + shiftMin(s), 0);
     h += '<div class="day ' + (d === td ? 'today' : '') + '" data-date="' + d + '"><div class="dhead"><span>' + fmtDate(d, { weekday: 'long', day: 'numeric', month: 'short' }) + '</span><span class="muted small">' + (min ? U.fmtHours(min) : '') + '</span></div>';
@@ -268,10 +302,56 @@ function renderStats() {
   return h;
 }
 
+
+/* ---------- demo data ---------- */
+function monthHasShifts(cursor = ui.cursor) { const f = U.monthStart(cursor), e = U.monthEnd(cursor); return state.shifts.some(s => s.date >= f && s.date <= e); }
+function demoBanner() {
+  if (monthHasShifts()) return '';
+  return '<div class="demobar"><div><b>👋 ' + t('No shifts in this month yet') + '</b><div class="muted small">' + t('Load example shifts to see how the list, hours and exports look.') + '</div></div><button class="btn primary" data-act="loaddemo">✨ ' + t('Load demo') + '</button></div>';
+}
+function findType(names, pred) { return state.types.find(ty => names.includes((ty.name || '').toLowerCase())) || state.types.find(pred); }
+function loadDemo() {
+  const f = U.monthStart(ui.cursor), dim = U.daysInMonth(f);
+  const existing = state.shifts.filter(s => s.date >= f && s.date <= U.monthEnd(f));
+  if (existing.length && !confirm(t('This month already has shifts. Add the demo shifts to it? Your existing shifts stay unchanged.'))) return;
+  const morning = findType(['early', 'früh'], ty => !ty.allDay && ty.start && ty.start < '11:00');
+  const afternoon = findType(['late', 'spät'], ty => !ty.allDay && ty.start >= '12:00' && ty.start < '19:00');
+  const night = findType(['night', 'nacht'], ty => !ty.allDay && ty.start >= '19:00');
+  const off = findType(['day off', 'frei'], ty => ty.allDay);
+  const split = findType(['split', 'teildienst'], () => false);
+  const mk = (d, ty, start, end, brk) => ({ id: U.uid(), date: f.slice(0, 8) + U.pad(d), typeId: ty.id, start: start ?? ty.start, end: end ?? ty.end, breakMin: brk, note: '', demo: true });
+  const add = [];
+  // 5 days on / 2 off: 2 mornings, 2 afternoons, 1 night, 2 days off; one split shift in the middle of the month
+  const pattern = ['M', 'M', 'A', 'A', 'N', 'O', 'O'];
+  const firstDow = U.parseYmd(f).getDay();
+  const offset = (firstDow + 6) % 7; // start pattern on Monday
+  for (let d = 1; d <= dim; d++) {
+    const k = pattern[(d - 1 + offset) % 7];
+    if (existing.some(s => s.date === f.slice(0, 8) + U.pad(d))) continue; // never touch days that already have shifts
+    if (k === 'M' && morning) add.push(mk(d, morning, '07:00', '15:00', 30));
+    else if (k === 'A' && afternoon) add.push(mk(d, afternoon, '14:00', '22:00', 30));
+    else if (k === 'N' && night) add.push(mk(d, night, '22:00', '06:00', 45));
+    else if (k === 'O' && off) add.push(mk(d, off, '', '', 0));
+  }
+  if (split) { const mid = Math.min(dim, 15); const i = add.findIndex(s => s.date === f.slice(0, 8) + U.pad(mid) && s.typeId !== off?.id); if (i >= 0) add[i] = mk(mid, split, '10:00', '14:00', 0); else if (!existing.some(s => s.date === f.slice(0, 8) + U.pad(mid))) add.push(mk(mid, split, '10:00', '14:00', 0)); }
+  if (!add.length) return toast(t('Nothing to add'));
+  const snap = snapshot();
+  state.shifts.push(...add);
+  commit(t('Demo loaded') + ': ' + add.length, snap);
+}
+function removeDemo() {
+  const n = state.shifts.filter(s => s.demo).length;
+  if (!n) return toast(t('No demo data'));
+  if (!confirm(t('Remove the demo shifts? Your own shifts stay unchanged.') + ' (' + n + ')')) return;
+  const snap = snapshot();
+  state.shifts = state.shifts.filter(s => !s.demo);
+  commit(t('Demo data removed'), snap);
+}
 /* ---------- more ---------- */
 function renderMore() {
   const s = state.settings, opt = (v, cur, l) => '<option value="' + v + '" ' + (String(v) === String(cur) ? 'selected' : '') + '>' + l + '</option>';
-  return '<div class="card"><h2>📤 ' + t('Export') + '</h2><label class="f">' + t('Range') + '</label><select id="xScope">' + opt('month', ui.exportScope, t('Month shown in calendar') + ' (' + fmtDate(ui.cursor, { month: 'long', year: 'numeric' }) + ')') + opt('future', ui.exportScope, t('From today on')) + opt('all', ui.exportScope, t('All shifts')) + '</select>' +
+  return '<div class="card"><h2>✨ ' + t('Demo data') + '</h2><p class="muted small" style="margin-top:0">' + t('Fills the month shown in the calendar with example shifts (marked as demo). Your own shifts are never deleted.') + ' (' + fmtDate(ui.cursor, { month: 'long', year: 'numeric' }) + ')</p><div class="row"><button class="btn primary" data-act="loaddemo">✨ ' + t('Load demo') + '</button>' + (state.shifts.some(s => s.demo) ? '<button class="btn danger" data-act="removedemo">🧹 ' + t('Remove demo data') + '</button>' : '') + '</div></div>' +
+    '<div class="card"><h2>📤 ' + t('Export') + '</h2><label class="f">' + t('Range') + '</label><select id="xScope">' + opt('month', ui.exportScope, t('Month shown in calendar') + ' (' + fmtDate(ui.cursor, { month: 'long', year: 'numeric' }) + ')') + opt('future', ui.exportScope, t('From today on')) + opt('all', ui.exportScope, t('All shifts')) + '</select>' +
     '<div class="row" style="margin-top:10px"><button class="btn primary" data-act="export" data-fmt="ics">📆 ' + t('Calendar (.ics)') + '</button><button class="btn" data-act="export" data-fmt="csv">📄 CSV</button><button class="btn" data-act="print">🖨️ PDF</button></div>' +
     '<p class="muted small">' + t('On iPhone: open the .ics file (Files app or share sheet) and choose “Add All” to put the shifts into Apple Calendar. Tip: export only new months – importing the same shifts twice into Apple Calendar can create duplicates.') + '</p></div>' +
     '<div class="card"><h2>📥 ' + t('Import') + '</h2><p class="muted small" style="margin-top:0">' + t('Import shifts from a .ics calendar file or a CSV (columns: date, type, start, end, break_min, note). Unknown shift names become new shift types. A .json file restores a full backup.') + '</p><button class="btn" data-act="import">' + t('Choose file…') + '</button></div>' +
@@ -281,6 +361,7 @@ function renderMore() {
     '<div><label class="f">' + t('Language') + '</label><select data-set="lang">' + opt('en', s.lang, 'English') + opt('de', s.lang, 'Deutsch') + '</select></div>' +
     '<div><label class="f">' + t('Week starts on') + '</label><select data-set="weekStart">' + opt(1, s.weekStart, t('Monday')) + opt(0, s.weekStart, t('Sunday')) + '</select></div>' +
     '<div><label class="f">' + t('Time zone for .ics') + '</label><select data-set="tz">' + ['Europe/Vienna', 'Europe/Berlin', 'Europe/Zurich', 'Europe/Rome', 'Europe/Paris', 'Europe/Amsterdam'].map(z => opt(z, s.tz, z)).join('') + opt('floating', s.tz, t('Floating (device local time)')) + '</select></div>' +
+    '<div><label class="f">' + t('Default calendar view') + '</label><select data-set="defaultMode">' + opt('list', s.defaultMode || 'list', t('List')) + opt('month', s.defaultMode || 'list', t('Month')) + opt('week', s.defaultMode || 'list', t('Week')) + '</select></div>' +
     '<div><label class="f">' + t('Monthly target hours') + '</label><input type="number" min="0" step="0.5" data-set="targetHours" value="' + (s.targetHours || '') + '"></div>' +
     '<div><label class="f">' + t('Currency') + '</label><input type="text" maxlength="4" data-set="currency" value="' + U.esc(s.currency) + '"></div></div></div>' +
     '<div class="card"><h2>⚠️ ' + t('Danger zone') + '</h2><div class="row"><button class="btn danger" data-act="wipeshifts">' + t('Delete all shifts') + '</button><button class="btn danger" data-act="wipeall">' + t('Reset everything') + '</button></div></div>' +
@@ -295,10 +376,35 @@ function shiftsForScope(scope) {
   if (Array.isArray(scope)) return [sorted.filter(s => s.date >= scope[0] && s.date <= scope[1]), scope[0] + '_' + scope[1]];
   return [sorted, 'all'];
 }
-export function csvFor(list) {
-  const rows = [['date', 'weekday', 'type', 'start', 'end', 'break_min', 'hours', 'note']];
-  for (const s of list) { const ty = typeById(s.typeId) || { name: '' }; rows.push([s.date, U.parseYmd(s.date).toLocaleDateString('en-GB', { weekday: 'short' }), ty.name, s.start, s.end, s.breakMin || 0, U.hoursDec(shiftMin(s)).toFixed(2), s.note || '']); }
-  return toCSV(rows);
+export function csvFor(list, monthScope = false) {
+  const de = state.settings.lang === 'de';
+  const L = de
+    ? { head: ['Datum', 'Wochentag', 'Dienst', 'Beginn', 'Ende', 'Pause (Min.)', 'Gearbeitet (Dezimal)', 'Gearbeitet (h:mm)', 'Notiz'], day: 'Tagessumme', week: 'Wochensumme', grand: 'Gesamtsumme', month: 'Monatssumme', off: '0 h (ganztägig/frei)', shifts: 'Dienste', brk: 'Pause gesamt (Min.)' }
+    : { head: ['Date', 'Weekday', 'Shift', 'Start', 'End', 'Break (min)', 'Worked (decimal)', 'Worked (h:mm)', 'Note'], day: 'Daily total', week: 'Week total', grand: 'Grand total', month: 'Month total', off: '0 h (all-day/off)', shifts: 'shifts', brk: 'Total break (min)' };
+  const sorted = [...list].sort((a, b) => a.date.localeCompare(b.date) || sortShifts(a, b));
+  const rows = [L.head];
+  const zero = () => ({ n: 0, min: 0, brk: 0 });
+  const add = (acc, s) => { acc.n++; acc.min += H.workedMin(s); acc.brk += s.start && s.end ? (+s.breakMin || 0) : 0; };
+  const totalRow = (label, info, acc) => [label, info, acc.n + ' ' + L.shifts, '', '', acc.brk, H.dec(acc.min, de), H.hmm(acc.min), L.brk + ': ' + acc.brk];
+  let day = null, dayAcc = zero(), wk = null, wkAcc = zero(), wkNo = '', grand = zero();
+  const flushDay = () => { if (day) rows.push(totalRow(L.day, day, dayAcc)); };
+  const flushWeek = () => { if (wk) rows.push(totalRow(L.week, (de ? 'KW ' : 'W') + wkNo + ' (' + wk + ')', wkAcc)); };
+  for (const s of sorted) {
+    const k = H.isoWeekKey(s.date);
+    if (day && s.date !== day) flushDay();
+    if (wk && k !== wk) flushWeek();
+    if (s.date !== day) { day = s.date; dayAcc = zero(); }
+    if (k !== wk) { wk = k; wkNo = String(+k.slice(6)); wkAcc = zero(); }
+    const ty = typeById(s.typeId) || { name: '' };
+    const timed = !!(s.start && s.end);
+    const note = [s.note || '', timed ? '' : L.off].filter(Boolean).join(' · ');
+    rows.push([s.date, U.parseYmd(s.date).toLocaleDateString(locale(), { weekday: 'short' }), ty.name, timed ? s.start : '', timed ? H.endLabel(s) : '', timed ? (+s.breakMin || 0) : 0, H.dec(H.workedMin(s), de), H.hmm(H.workedMin(s)), note]);
+    add(dayAcc, s); add(wkAcc, s); add(grand, s);
+  }
+  flushDay(); flushWeek();
+  const months = new Set(sorted.map(s => s.date.slice(0, 7)));
+  rows.push(totalRow(monthScope || months.size === 1 ? L.month : L.grand, months.size === 1 ? [...months][0] : '', grand));
+  return toCSV(rows, de ? ';' : ',');
 }
 async function deliver(name, text, mime) {
   const file = new File([text], name, { type: mime });
@@ -313,11 +419,11 @@ function doExport(fmt, scope) {
   const [list, tag] = shiftsForScope(scope);
   if (!list.length) { toast(t('No shifts in this range.')); return; }
   if (fmt === 'ics') deliver('shifts-' + tag + '.ics', buildICS(list, state.types, { tz: state.settings.tz, calName: 'Shifts' }), 'text/calendar');
-  else deliver('shifts-' + tag + '.csv', csvFor(list), 'text/csv');
+  else deliver('shifts-' + tag + '.csv', csvFor(list, scope === 'month'), 'text/csv');
 }
 async function exportPDF() {
   try {
-    const mode = ui.mode === 'week' ? 'week' : 'month';
+    const mode = ui.mode === 'week' ? 'week' : ui.mode === 'list' ? 'list' : 'month';
     if (ui.tab !== 'cal') { ui.tab = 'cal'; render(); }
     const { blob, name } = buildPDF({ mode, cursor: ui.cursor, state, U, t, fmtDate, shiftMin, startOfWeek, money, locale: locale() });
     await deliver(name, blob, 'application/pdf');
@@ -370,7 +476,8 @@ export function importText(name, text) {
     const col = (...n) => head.findIndex(h => n.includes(h));
     const ci = { date: col('date', 'datum'), type: col('type', 'shift', 'name', 'typ', 'schicht', 'dienst'), start: col('start', 'begin', 'beginn', 'von'), end: col('end', 'ende', 'bis'), brk: col('break_min', 'break', 'pause'), note: col('note', 'notes', 'notiz', 'bemerkung') };
     if (ci.date < 0 || ci.type < 0) throw new Error(t('CSV needs at least the columns "date" and "type".'));
-    items = rows.slice(1).map(r => ({ date: U.normDate(r[ci.date]), type: (r[ci.type] || '').trim(), start: ci.start >= 0 ? U.normTime(r[ci.start]) : '', end: ci.end >= 0 ? U.normTime(r[ci.end]) : '', breakMin: ci.brk >= 0 ? parseInt(r[ci.brk], 10) || 0 : 0, note: ci.note >= 0 ? (r[ci.note] || '').trim() : '' }));
+    const totalLabels = new Set(['daily total', 'week total', 'grand total', 'month total', 'tagessumme', 'wochensumme', 'gesamtsumme', 'monatssumme']);
+    items = rows.slice(1).filter(r => !totalLabels.has(String(r[ci.date] || '').trim().toLowerCase())).map(r => ({ date: U.normDate(r[ci.date]), type: (r[ci.type] || '').trim(), start: ci.start >= 0 ? U.normTime(r[ci.start]) : '', end: ci.end >= 0 ? U.normTime(String(r[ci.end] || '').replace(/\s*\+1\s*$/, '')) : '', breakMin: ci.brk >= 0 ? parseInt(r[ci.brk], 10) || 0 : 0, note: ci.note >= 0 ? (r[ci.note] || '').trim() : '' }));
   }
   const [a, s] = addImported(items);
   commit(t('Imported') + ': ' + a + (s ? ' · ' + t('skipped') + ': ' + s : ''), snap);
@@ -390,9 +497,11 @@ function onDayTap(date) {
   commit();
 }
 const actions = {
+  loaddemo: () => loadDemo(),
+  removedemo: () => removeDemo(),
   undo: el => { const tEl = $('#toast'); if (tEl._snap) { restore(tEl._snap); tEl.hidden = true; render(); refreshSheet(); } },
   today: () => { ui.cursor = today(); render(); },
-  mode: el => { ui.mode = el.dataset.mode; render(); },
+  mode: el => { ui.mode = el.dataset.mode; state.settings.lastMode = ui.mode; save(false); render(); },
   prev: () => shiftPeriod(-1), next: () => shiftPeriod(1),
   paint: el => { ui.paint = ui.paint === el.dataset.type ? null : el.dataset.type; const sl = $('#paintbar')?.scrollLeft; render(); if ($('#paintbar')) $('#paintbar').scrollLeft = sl; },
   print: () => exportPDF(),
@@ -432,9 +541,10 @@ const actions = {
   wipeshifts: () => { if (!confirm(t('Delete ALL shifts? Shift types are kept.'))) return; const snap = snapshot(); state.shifts = []; state.dayNotes = {}; commit(t('All shifts deleted'), snap); },
   wipeall: () => { if (!confirm(t('Reset everything to the initial state? Export a backup first!'))) return; const snap = snapshot(); replaceAll({ types: defaultTypes(), shifts: [] }); render(); toast(t('Reset done'), snap); },
 };
-function shiftPeriod(dir) { ui.cursor = ui.mode === 'month' ? U.addMonths(ui.cursor, dir) : U.addDays(ui.cursor, 7 * dir); render(); }
+function shiftPeriod(dir) { ui.cursor = ui.mode === 'week' ? U.addDays(ui.cursor, 7 * dir) : U.addMonths(ui.cursor, dir); render(); }
 
 document.addEventListener('click', e => {
+  const lr = e.target.closest('.hlist tr[data-date]'); if (lr) { openDay(lr.dataset.date); return; }
   const tab = e.target.closest('#tabbar button'); if (tab) { ui.tab = tab.dataset.tab; closeSheet(); render(); window.scrollTo(0, 0); return; }
   const a = e.target.closest('[data-act]');
   if (a && actions[a.dataset.act]) { e.preventDefault(); actions[a.dataset.act](a, e); return; }
@@ -442,7 +552,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('change', e => {
   const k = e.target.dataset?.set;
-  if (k) { let v = e.target.value; if (k === 'weekStart') v = +v; if (k === 'targetHours') v = Math.max(0, parseFloat(v) || 0); state.settings[k] = v; save(false); render(); return; }
+  if (k) { let v = e.target.value; if (k === 'weekStart') v = +v; if (k === 'defaultMode') { state.settings.lastMode = null; ui.mode = v; } if (k === 'targetHours') v = Math.max(0, parseFloat(v) || 0); state.settings[k] = v; save(false); render(); return; }
   if (e.target.id === 'xScope') ui.exportScope = e.target.value;
   if (e.target.id === 'sFrom' || e.target.id === 'sTo') { ui.statsFrom = $('#sFrom').value; ui.statsTo = $('#sTo').value; render(); }
 });
@@ -463,6 +573,7 @@ $('#main').addEventListener('touchend', e => {
   if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5 && !e.target.closest('.paintbar')) shiftPeriod(dx < 0 ? 1 : -1);
 }, { passive: true });
 
+ui.mode = MODES.includes(state.settings.lastMode) ? state.settings.lastMode : MODES.includes(state.settings.defaultMode) ? state.settings.defaultMode : 'list';
 render();
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('./sw.js').catch(err => console.warn('SW registration failed', err));
 window.__shiftboard = { state, importText, csvFor, buildICS, parseICS, ui, render };

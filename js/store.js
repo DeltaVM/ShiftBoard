@@ -14,14 +14,14 @@ export function defaultTypes() {
   ];
 }
 export function defaultSettings() {
-  return { theme: 'system', lang: (navigator.language || 'en').startsWith('de') ? 'de' : 'en', weekStart: 1, tz: 'Europe/Vienna', currency: '€', targetHours: 0, lastBackup: null, changesSinceBackup: 0, snoozeUntil: 0 };
+  return { theme: 'system', defaultMode: 'list', lastMode: null, lang: (navigator.language || 'en').startsWith('de') ? 'de' : 'en', weekStart: 1, tz: 'Europe/Vienna', currency: '€', targetHours: 0, lastBackup: null, changesSinceBackup: 0, snoozeUntil: 0 };
 }
 function fresh() { return { version: 1, settings: defaultSettings(), types: defaultTypes(), shifts: [], dayNotes: {}, rotations: [] }; }
 
 function load() {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) { const d = JSON.parse(raw); return normalize(d); }
+    if (raw) { const d = JSON.parse(raw); const n = normalize(d); if (!d.settings || !('defaultMode' in d.settings)) { n.settings.defaultMode = 'month'; } return n; } // existing users keep the month grid unless they choose otherwise
   } catch (e) { console.warn('load failed', e); }
   return fresh();
 }

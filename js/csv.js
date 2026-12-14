@@ -1,5 +1,5 @@
-export function toCSV(rows) {
-  return '\uFEFF' + rows.map(r => r.map(c => { c = String(c ?? ''); return /[",\n\r;]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(',')).join('\r\n') + '\r\n';
+export function toCSV(rows, sep = ',') {
+  return '\uFEFF' + rows.map(r => r.map(c => { c = String(c ?? ''); return (c.includes(sep) || /["\n\r]/.test(c)) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(sep)).join('\r\n') + '\r\n';
 }
 export function parseCSV(text) {
   text = text.replace(/^\uFEFF/, '');
