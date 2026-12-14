@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ShiftBoard</title>
+<meta name="description" content="Free, offline shift calendar. Custom shift types, rotations, hours, iCal/CSV export.">
+<meta name="theme-color" content="#4f46e5">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ShiftBoard">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="stylesheet" href="css/style.css">
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+<header class="topbar"><h1 id="title">ShiftBoard</h1><div id="topActions"></div></header>
+<div id="banner"></div>
+<main id="main" tabindex="-1"></main>
+<nav class="tabbar" id="tabbar">
+  <button data-tab="cal"><span class="ti">📅</span><span class="tl" data-i18n="Calendar">Calendar</span></button>
+  <button data-tab="stats"><span class="ti">📊</span><span class="tl" data-i18n="Stats">Stats</span></button>
+  <button data-tab="types"><span class="ti">🎨</span><span class="tl" data-i18n="Shifts">Shifts</span></button>
+  <button data-tab="more"><span class="ti">⚙️</span><span class="tl" data-i18n="More">More</span></button>
+</nav>
+<div id="overlay" class="overlay" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
+<div id="toast" class="toast" hidden></div>
+<input type="file" id="fileInput" accept=".ics,.csv,.json,text/calendar,text/csv,application/json" hidden>
+<noscript>ShiftBoard needs JavaScript.</noscript>
+<script type="module" src="js/app.js"><\/script>
+</body>
+</html>
