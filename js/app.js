@@ -3,6 +3,7 @@ import { t, applyStaticI18n } from './i18n.js';
 import * as U from './util.js';
 import { buildICS, parseICS } from './ics.js';
 import { toCSV, parseCSV } from './csv.js';
+import { buildPDF } from './pdf.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const today = () => U.ymd(new Date());
@@ -102,11 +103,11 @@ function renderMonth() {
     const cls = ['cell', d.slice(0, 7) !== month ? 'other' : '', d === td ? 'today' : '', (dow === 0 || dow === 6) ? 'weekend' : ''].join(' ');
     h += '<div class="' + cls + '" data-date="' + d + '"><div class="dnum">' + (+d.slice(8)) + '</div><div class="chips">' + (idx.get(d) || []).map(s => chipHtml(s)).join('') + '</div>' + (state.dayNotes[d] ? '<span class="notedot"></span>' : '') + '</div>';
   }
-  h += '</div>' + periodSummary(first, U.monthEnd(first)) + paintBar();
-  h += '<div class="row" style="justify-content:center;margin-top:6px"><button class="btn small" data-act="print">🖨️ ' + t('Print / PDF') + '</button><button class="btn small" data-act="quickexport" data-fmt="ics">📆 ' + t('Month → Calendar (.ics)') + '</button></div>';
+  h += '</div>' + periodSummary(first, U.monthEnd(first)) + paintBar() + pdfRow();
   return h;
 }
 
+const pdfRow = () => '<div class="row" style="justify-content:center;margin-top:6px"><button class="btn small" data-act="print">🖨️ ' + t('Print / PDF') + '</button>' + (ui.mode === 'month' ? '<button class="btn small" data-act="quickexport" data-fmt="ics">📆 ' + t('Month → Calendar (.ics)') + '</button>' : '') + '</div>';
 function renderWeek() {
   const ws = startOfWeek(ui.cursor), we = U.addDays(ws, 6), idx = indexByDate(), td = today();
   let h = '<div class="calnav"><button class="btn icon" data-act="prev">‹</button><div class="period">' + fmtDate(ws, { day: 'numeric', month: 'short' }) + ' – ' + fmtDate(we, { day: 'numeric', month: 'short', year: 'numeric' }) + '</div><button class="btn icon" data-act="next">›</button></div><div class="week">';
@@ -117,7 +118,7 @@ function renderWeek() {
     if (state.dayNotes[d]) h += '<div class="daynote">📝 ' + U.esc(state.dayNotes[d]) + '</div>';
     h += '</div>';
   }
-  return h + '</div>' + periodSummary(ws, we);
+  return h + '</div>' + periodSummary(ws, we) + pdfRow();
 }
 
 function shiftItem(s) {
@@ -314,6 +315,18 @@ function doExport(fmt, scope) {
   if (fmt === 'ics') deliver('shifts-' + tag + '.ics', buildICS(list, state.types, { tz: state.settings.tz, calName: 'Shifts' }), 'text/calendar');
   else deliver('shifts-' + tag + '.csv', csvFor(list), 'text/csv');
 }
+async function exportPDF() {
+  try {
+    const mode = ui.mode === 'week' ? 'week' : 'month';
+    if (ui.tab !== 'cal') { ui.tab = 'cal'; render(); }
+    const { blob, name } = buildPDF({ mode, cursor: ui.cursor, state, U, t, fmtDate, shiftMin, startOfWeek, money, locale: locale() });
+    await deliver(name, blob, 'application/pdf');
+  } catch (err) {
+    console.error('PDF export failed', err);
+    alert(t('PDF export failed') + ': ' + err.message);
+    try { window.print(); } catch (_) {}
+  }
+}
 function doBackup() {
   deliver('shiftboard-backup-' + today() + '.json', JSON.stringify(backupObject(), null, 1), 'application/json');
   state.settings.lastBackup = Date.now(); state.settings.changesSinceBackup = 0; save(false); render();
@@ -382,7 +395,7 @@ const actions = {
   mode: el => { ui.mode = el.dataset.mode; render(); },
   prev: () => shiftPeriod(-1), next: () => shiftPeriod(1),
   paint: el => { ui.paint = ui.paint === el.dataset.type ? null : el.dataset.type; const sl = $('#paintbar')?.scrollLeft; render(); if ($('#paintbar')) $('#paintbar').scrollLeft = sl; },
-  print: () => { ui.tab = 'cal'; ui.mode = 'month'; render(); setTimeout(() => window.print(), 50); },
+  print: () => exportPDF(),
   quickexport: el => doExport(el.dataset.fmt, 'month'),
   export: el => doExport(el.dataset.fmt, $('#xScope').value),
   exportrange: el => { const [f, e] = statsRange(); doExport(el.dataset.fmt, [f, e]); },

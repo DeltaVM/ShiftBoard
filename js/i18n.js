@@ -21,6 +21,8 @@ const DE = {
  "Entries": "Einträge",
  "Hours": "Stunden",
  "Print / PDF": "Drucken / PDF",
+ "Created": "Erstellt",
+ "PDF export failed": "PDF-Export fehlgeschlagen",
  "Month → Calendar (.ics)": "Monat → Kalender (.ics)",
  "No shifts": "Keine Dienste",
  "Break": "Pause",
